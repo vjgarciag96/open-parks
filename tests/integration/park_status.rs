@@ -1,5 +1,8 @@
 use jiff::Timestamp;
 use open_parks::park::status::{AlertCode, ParkStatus, Verdict};
+use open_parks::sigma;
+
+use crate::support::fixtures::fixture;
 
 #[test]
 fn open_park_is_open() {
@@ -62,7 +65,8 @@ fn red_alert(code: AlertCode, dates: Option<&str>, hours: Option<&str>) -> ParkS
     }
 }
 
-// Every case falls in November, when Madrid is an hour ahead of UTC.
+// Every case falls in November or December, when Madrid is an hour ahead of
+// UTC.
 fn at(madrid_time: &str) -> Timestamp {
     format!("{madrid_time}:00+01:00").parse().unwrap()
 }
@@ -117,6 +121,10 @@ fn a_forecast_closure_whose_window_cant_be_read_stays_a_forecast() {
         (Some("31/11/2026"), Some("12:00-24:00")),
         // Readable for display, but never seen live.
         (Some("11/11/2026"), Some("de 12:00 a 24:00 h")),
+        // Never seen live in any form.
+        (Some("11/11/2026"), Some("de 12:00 a 24:00")),
+        (Some("11/11/2026"), Some("De 12:00 a 24:00 h")),
+        (Some("11/11/2026"), Some("012:00-24:00")),
     ];
     for (dates, hours) in cases {
         let status = red_alert(AlertCode::RedAlertRestrictions, dates, hours);
@@ -175,6 +183,51 @@ fn a_window_does_not_change_any_other_verdict() {
             status.verdict_at(at("2026-11-11T20:06")),
             code.verdict(),
             "{code:?}"
+        );
+    }
+}
+
+#[test]
+fn a_one_digit_hour_starts_a_window_in_every_form_that_gives_one() {
+    for hours in ["9:00-24:00", "9:00 a 24:00", "De 9:00 a 24:00"] {
+        let status = red_alert(
+            AlertCode::RedAlertRestrictions,
+            Some("11/11/2026"),
+            Some(hours),
+        );
+
+        assert_eq!(
+            status.verdict_at(at("2026-11-11T09:00")),
+            Verdict::Closed,
+            "{hours}"
+        );
+    }
+}
+
+// On 19/12/2026 SIGMA gave Retiro code 5 with hours "De 9:00 a 18:00", and the
+// park was closed through the morning.
+fn live_de_hours_forecast() -> ParkStatus {
+    sigma::decode(&fixture("code_5_live_forecast_de_hours.json")).unwrap()
+}
+
+#[test]
+fn a_live_forecast_with_de_hours_is_a_closure_while_its_window_is_under_way() {
+    let status = live_de_hours_forecast();
+
+    for now in ["2026-12-19T09:00", "2026-12-19T09:34"] {
+        assert_eq!(status.verdict_at(at(now)), Verdict::Closed, "at {now}");
+    }
+}
+
+#[test]
+fn a_live_forecast_with_de_hours_is_still_a_forecast_outside_its_window() {
+    let status = live_de_hours_forecast();
+
+    for now in ["2026-12-19T08:59", "2026-12-19T18:00"] {
+        assert_eq!(
+            status.verdict_at(at(now)),
+            Verdict::ClosureForecast,
+            "at {now}"
         );
     }
 }
