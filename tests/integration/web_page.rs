@@ -543,6 +543,33 @@ async fn a_forecast_closure_answers_closed_once_its_window_is_under_way() {
 }
 
 #[tokio::test]
+async fn a_live_forecast_with_de_hours_answers_closed_until_its_window_ends() {
+    // 08:59 and 09:34 in Madrid on 19/12/2026, when SIGMA gave Retiro code 5
+    // with hours "De 9:00 a 18:00".
+    let cases = [
+        (
+            "2026-12-19T07:59:00Z",
+            "Abierto, cierre previsto por alerta",
+            &["Cierre previsto de 09:00 a 18:00"][..],
+        ),
+        (
+            "2026-12-19T08:34:00Z",
+            "Cerrado",
+            &["Por alerta meteorológica", "Hasta las 18:00"],
+        ),
+    ];
+    for (now, answer, closure) in cases {
+        let body = body_at("code_5_live_forecast_de_hours.json", now, "/").await;
+
+        assert!(
+            body.contains(&h1(SPANISH.question, answer)),
+            "at {now}: {body}"
+        );
+        assert_eq!(closure_lines(&body), closure, "at {now}");
+    }
+}
+
+#[tokio::test]
 async fn an_alert_closure_says_its_cause_and_when_it_reopens_under_the_answer() {
     let cases = [
         (
@@ -1409,6 +1436,16 @@ async fn a_live_date_and_hours_ending_at_midnight_are_translated_in_english() {
     ] {
         assert!(body.contains(expected), "{expected}: {body}");
     }
+}
+
+#[tokio::test]
+async fn live_hours_starting_with_de_are_translated_in_english() {
+    let body = text_body(get(fetched("code_5_live_forecast_de_hours.json"), "/en").await).await;
+
+    assert!(
+        body.contains("<dt>Incident hours</dt><dd>09:00 to 18:00</dd>"),
+        "{body}"
+    );
 }
 
 #[tokio::test]

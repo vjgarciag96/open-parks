@@ -54,6 +54,22 @@ fn red_alert_closure_decodes_reopening_after_inspections() {
 }
 
 #[test]
+fn a_live_red_alert_closure_decodes_its_de_hours_as_written() {
+    let status = sigma::decode(&fixture("code_5_live_forecast_de_hours.json")).unwrap();
+
+    assert_eq!(
+        status,
+        ParkStatus {
+            code: AlertCode::RedAlertClosure,
+            dates: Some("19/12/2026".to_owned()),
+            hours: Some("De 9:00 a 18:00".to_owned()),
+            reopening: None,
+            notes: None,
+        }
+    );
+}
+
+#[test]
 fn closed_park_decodes_its_notes_and_a_see_notes_reopening() {
     let status = sigma::decode(&fixture("code_7_closed.json")).unwrap();
 

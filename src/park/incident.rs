@@ -1,18 +1,18 @@
 //! When an alert applies, read from SIGMA's free-text dates and hours.
 //!
 //! Only the formats seen live give a window: one date as `11/11/2026`, and
-//! hours as `12:00-24:00` or `03:00 a 12:00`. Anything else has no window,
-//! since a guess could call the park closed when it isn't. A few more
-//! formats can be read for display, where a wrong guess falls back to
-//! SIGMA's own text.
+//! hours as `12:00-24:00`, `03:00 a 12:00` or `De 9:00 a 18:00`, where an
+//! hour may have one digit or two. Anything else has no window, since a
+//! guess could call the park closed when it isn't. A few more formats can be
+//! read for display, where a wrong guess falls back to SIGMA's own text.
 
 use jiff::civil::{Date, Time};
 use jiff::{Timestamp, ToSpan};
 
 use crate::park::schedule::madrid;
 
-/// An `HH:MM` as SIGMA writes it, from 00:00 up to 24:00, the midnight that
-/// ends the day.
+/// An `HH:MM` or `H:MM` as SIGMA writes it, from 00:00 up to 24:00, the
+/// midnight that ends the day.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct ClockTime {
     hour: i8,
@@ -22,7 +22,8 @@ pub(crate) struct ClockTime {
 impl ClockTime {
     fn read(text: &str) -> Option<ClockTime> {
         let (hour, minute) = text.split_once(':')?;
-        let (hour, minute) = (number(hour, 2)?, number(minute, 2)?);
+        let hour = number(hour, 1).or_else(|| number(hour, 2))?;
+        let minute = number(minute, 2)?;
         let valid = (hour < 24 && minute < 60) || (hour, minute) == (24, 0);
         valid.then_some(ClockTime {
             hour: hour as i8,
@@ -89,6 +90,8 @@ enum HoursForm {
     Dash,
     /// `03:00 a 12:00`
     A,
+    /// `De 9:00 a 18:00`
+    De,
     /// `de 14:00 a 20:00 h`, seen only in hand-made fixtures.
     DeAH,
 }
@@ -99,9 +102,11 @@ impl IncidentHours {
         let de_a_h = text
             .strip_prefix("de ")
             .and_then(|text| text.strip_suffix(" h"));
-        let (form, (from, to)) = match de_a_h {
-            Some(inner) => (HoursForm::DeAH, inner.split_once(" a ")?),
-            None => match text.split_once(" a ") {
+        let de = text.strip_prefix("De ");
+        let (form, (from, to)) = match (de_a_h, de) {
+            (Some(inner), _) => (HoursForm::DeAH, inner.split_once(" a ")?),
+            (None, Some(inner)) => (HoursForm::De, inner.split_once(" a ")?),
+            (None, None) => match text.split_once(" a ") {
                 Some(parts) => (HoursForm::A, parts),
                 None => (HoursForm::Dash, text.split_once('-')?),
             },

@@ -128,6 +128,26 @@ async fn a_forecast_closure_is_served_as_closed_once_its_window_is_under_way() {
 }
 
 #[tokio::test]
+async fn a_live_forecast_with_de_hours_is_served_as_closed_once_its_window_is_under_way() {
+    // On 19/12/2026 SIGMA gave Retiro code 5 with hours "De 9:00 a 18:00".
+    let cases = [
+        ("2026-12-19T07:59:00Z", "closure_forecast"),
+        ("2026-12-19T08:34:00Z", "closed"),
+    ];
+    for (now, verdict) in cases {
+        let response = get_at(
+            fetched("code_5_live_forecast_de_hours.json"),
+            now.parse().unwrap(),
+            RETIRO_STATUS,
+        )
+        .await;
+        let body = json_body(response).await;
+
+        assert_eq!(body["verdict"], json!(verdict), "at {now}");
+    }
+}
+
+#[tokio::test]
 async fn a_closure_alert_without_hours_is_closed_only_once_sigma_says_closed() {
     // On 18/11/2026 SIGMA gave Retiro code 5 with only the date, while the
     // park was still open, then code 7 with the same date once it closed.
