@@ -411,9 +411,9 @@ fn render(
                 style { (PreEscaped(STYLE)) }
             }
             body {
-                // Google quotes page text over the description otherwise, and its copy
-                // of the live status is out of date by the time anyone reads it.
-                div data-nosnippet {
+                header {
+                    // The site's name, in sight for search engines to show it.
+                    a.brand href=(lang.path()) { (structured_data::SITE_NAME) }
                     nav {
                         @for language in Lang::ALL {
                             @if language == lang {
@@ -425,7 +425,12 @@ fn render(
                             }
                         }
                     }
-                    main {
+                }
+                main {
+                    // Google quotes page text over the description otherwise, and its copy
+                    // of the live status is out of date by the time anyone reads it. The
+                    // hours and the text about the park below stay true, so they stay quotable.
+                    div data-nosnippet {
                         @if freshness.stale() {
                             p.last-known { (strings.last_known) }
                         }
@@ -466,39 +471,51 @@ fn render(
                             }
                         }
                         (next_hours)
-                        section.schedule {
-                            h2 { (strings.opening_hours) }
-                            table.opening-hours {
-                                @for season in &schedule::SEASONS {
-                                    tr.row {
-                                        th scope="row" {
-                                            (strings.month(season.first_month))
-                                            "–"
-                                            (strings.month(season.last_month))
-                                        }
-                                        td { ((strings.season_hours)(season)) }
+                    }
+                    section.schedule {
+                        h2 { (strings.opening_hours) }
+                        table.opening-hours {
+                            @for season in &schedule::SEASONS {
+                                tr.row {
+                                    th scope="row" {
+                                        (strings.month(season.first_month))
+                                        "–"
+                                        (strings.month(season.last_month))
                                     }
+                                    td { ((strings.season_hours)(season)) }
                                 }
                             }
                         }
-                        @if let Some(Telegram::AtTheBottom { bot }) = telegram {
-                            (telegram_button(&format!("https://t.me/{bot}"), strings.telegram))
+                    }
+                    @if let Some(Telegram::AtTheBottom { bot }) = telegram {
+                        (telegram_button(&format!("https://t.me/{bot}"), strings.telegram))
+                    }
+                    section.about {
+                        h2 { (strings.about) }
+                        @for (index, paragraph) in strings.about_text.iter().enumerate() {
+                            p {
+                                (paragraph)
+                                @if index == strings.about_text.len() - 1 && telegram.is_some() {
+                                    " "
+                                    (strings.about_telegram)
+                                }
+                            }
                         }
                     }
-                    footer {
-                        (strings.source_lead)
-                        a href=(SOURCE_URL) { (strings.source_link) }
-                        " ("
-                        a href=(strings.licence_url) { "CC BY 4.0" }
-                        "). "
-                        (strings.disclaimer)
-                        " "
-                        (strings.forecast_source_lead)
-                        a href=(FORECAST_SOURCE_URL) { "Open-Meteo" }
-                        " ("
-                        a href=(strings.licence_url) { "CC BY 4.0" }
-                        ")."
-                    }
+                }
+                footer {
+                    (strings.source_lead)
+                    a href=(SOURCE_URL) { (strings.source_link) }
+                    " ("
+                    a href=(strings.licence_url) { "CC BY 4.0" }
+                    "). "
+                    (strings.disclaimer)
+                    " "
+                    (strings.forecast_source_lead)
+                    a href=(FORECAST_SOURCE_URL) { "Open-Meteo" }
+                    " ("
+                    a href=(strings.licence_url) { "CC BY 4.0" }
+                    ")."
                 }
             }
         }

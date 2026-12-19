@@ -1324,7 +1324,7 @@ async fn a_stale_status_is_marked_above_the_answer_and_points_to_the_source_unde
     let body = body_at("code_1_open.json", "2026-10-11T09:40:00Z", "/").await;
 
     for expected in [
-        r#"<main><p class="last-known">Último estado conocido</p><h1"#,
+        r#"<main><div data-nosnippet><p class="last-known">Último estado conocido</p><h1"#,
         r#"<p class="checked">Última comprobación a las 11:30</p><p class="stale">Puede que este estado no esté al día. <a href="https://www.madrid.es/portal/site/munimadrid/menuitem.0c57021e0d1f6162c345c34571f1a5a0/?vgnextfmt=default&amp;vgnextoid=51c3fb4f3f2cc710VgnVCM1000001d4a900aRCRD&amp;vgnextchannel=3edd31d3b28fe410VgnVCM1000000b205a0aRCRD&amp;vgnextlocale=es">Consulta la web del Ayuntamiento</a></p><section class="alerts">"#,
     ] {
         assert!(body.contains(expected), "{expected}: {body}");
@@ -1336,7 +1336,7 @@ async fn a_stale_status_is_marked_in_english() {
     let body = body_at("code_1_open.json", "2026-10-11T09:40:00Z", "/en").await;
 
     for expected in [
-        r#"<main><p class="last-known">Last known status</p><h1"#,
+        r#"<main><div data-nosnippet><p class="last-known">Last known status</p><h1"#,
         r#"<p class="stale">This status may be out of date. <a href="https://www.madrid.es/"#,
         r#"">Check the City Council’s page</a></p><section class="alerts">"#,
     ] {
@@ -1595,7 +1595,7 @@ async fn the_next_hours_card_sits_between_the_alerts_and_the_parks_hours() {
             concat!(
                 r#"</span></p></section><section class="next-hours"><h2>Previsión durante el horario habitual</h2>"#,
                 r#"<p class="unavailable">La previsión no está disponible.</p></section>"#,
-                r#"<section class="schedule">"#,
+                r#"</div><section class="schedule">"#,
             ),
         ),
         (
@@ -1603,7 +1603,7 @@ async fn the_next_hours_card_sits_between_the_alerts_and_the_parks_hours() {
             concat!(
                 r#"</span></p></section><section class="next-hours"><h2>Forecast during usual opening hours</h2>"#,
                 r#"<p class="unavailable">The forecast isn’t available.</p></section>"#,
-                r#"<section class="schedule">"#,
+                r#"</div><section class="schedule">"#,
             ),
         ),
     ];
@@ -1731,12 +1731,12 @@ async fn each_page_has_a_title_and_description_in_its_language() {
     let cases = [
         (
             "/",
-            "<title>¿Está abierto el Retiro hoy?</title>",
+            "<title>¿Está abierto el Retiro hoy? Parque del Retiro, Madrid</title>",
             r#"<meta name="description" content="Consulta si el Parque del Retiro de Madrid está abierto, su horario y los cierres o restricciones por alerta meteorológica, con datos del Ayuntamiento.">"#,
         ),
         (
             "/en",
-            "<title>Is Madrid’s Retiro Park open today?</title>",
+            "<title>Is Retiro Park open today? Parque del Retiro, Madrid</title>",
             r#"<meta name="description" content="Check whether Madrid’s Retiro Park is open, its opening hours and any closures or restrictions from weather alerts, with City Council data.">"#,
         ),
     ];
@@ -1754,14 +1754,83 @@ async fn each_page_has_a_title_and_description_in_its_language() {
 }
 
 #[tokio::test]
-async fn each_page_keeps_its_text_out_of_search_snippets() {
+async fn each_page_keeps_its_live_status_out_of_search_snippets() {
     for uri in ["/", "/en"] {
         let body = text_body(get(fetched("code_1_open.json"), uri).await).await;
 
+        // From the answer to the forecast, and nothing else.
         assert!(
-            body.contains("<body><div data-nosnippet><nav>"),
+            body.contains("<main><div data-nosnippet><h1"),
             "{uri}: {body}"
         );
+        assert!(
+            body.contains(r#"</section></div><section class="schedule">"#),
+            "{uri}: {body}"
+        );
+        let (_, markup) = body.split_once("<body>").unwrap();
+        assert_eq!(markup.matches("data-nosnippet").count(), 1, "{uri}: {body}");
+    }
+}
+
+#[tokio::test]
+async fn each_page_shows_the_site_name_above_the_language_links() {
+    for (uri, path) in [("/", "/"), ("/en", "/en")] {
+        let body = text_body(get(fetched("code_1_open.json"), uri).await).await;
+
+        assert!(
+            body.contains(&format!(
+                r#"<body><header><a class="brand" href="{path}">Retiro Abierto</a><nav>"#
+            )),
+            "{uri}: {body}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn each_page_describes_the_park_and_its_closures_after_the_hours() {
+    let cases = [
+        (
+            "/",
+            r#"</table></section><section class="about"><h2>Sobre el Retiro y sus cierres</h2><p>El Parque del Retiro, los Jardines del Buen Retiro, es el gran parque histórico del centro de Madrid."#,
+            "durante el horario de apertura.</p></section></main><footer>",
+        ),
+        (
+            "/en",
+            r#"</table></section><section class="about"><h2>About Retiro Park and its closures</h2><p>Retiro Park, the Parque del Retiro or Jardines del Buen Retiro, is the large historic park in the centre of Madrid."#,
+            "during opening hours.</p></section></main><footer>",
+        ),
+    ];
+    for (uri, start, end) in cases {
+        for latest in [
+            || fetched("code_1_open.json"),
+            || Err(sigma::FetchError::Timeout),
+        ] {
+            let body = text_body(get(latest(), uri).await).await;
+
+            assert!(body.contains(start), "{uri}: {body}");
+            assert!(body.contains(end), "{uri}: {body}");
+        }
+    }
+}
+
+#[tokio::test]
+async fn the_description_of_the_park_mentions_the_telegram_bot_only_with_one() {
+    let cases = [
+        (
+            "/",
+            "durante el horario de apertura. El bot de Telegram avisa cuando el parque cierra o reabre.</p></section>",
+        ),
+        (
+            "/en",
+            "during opening hours. The Telegram bot sends a message when the park closes or reopens.</p></section>",
+        ),
+    ];
+    for (uri, expected) in cases {
+        let with_bot = text_body(get_with_bot(fetched("code_1_open.json"), uri).await).await;
+        let without = text_body(get(fetched("code_1_open.json"), uri).await).await;
+
+        assert!(with_bot.contains(expected), "{uri}: {with_bot}");
+        assert!(!without.contains(expected), "{uri}: {without}");
     }
 }
 
