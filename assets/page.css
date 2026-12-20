@@ -73,8 +73,22 @@ a:hover {
   display: contents;
 }
 
+header {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+
+.brand {
+  font-size: 0.95rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+
 nav {
-  align-self: flex-end;
   display: flex;
   padding: 2px;
   border-radius: 999px;
@@ -594,6 +608,13 @@ table {
   fill: #fff;
 }
 
+.about p {
+  margin: 0 0 1rem;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
 footer {
   width: 100%;
   max-width: 34rem;
@@ -611,19 +632,22 @@ footer a {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  main > * {
+  /* The live status's wrapper is display: contents, so its children rise. */
+  main > :not([data-nosnippet]),
+  [data-nosnippet] > * {
     animation: rise 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
   }
 
-  main > :nth-child(2) {
+  [data-nosnippet] > :nth-child(2) {
     animation-delay: 0.06s;
   }
 
-  main > :nth-child(3) {
+  [data-nosnippet] > :nth-child(3) {
     animation-delay: 0.12s;
   }
 
-  main > :nth-child(n + 4) {
+  [data-nosnippet] > :nth-child(n + 4),
+  [data-nosnippet] ~ * {
     animation-delay: 0.18s;
   }
 

@@ -23,6 +23,13 @@ pub(crate) struct Strings {
     pub(crate) title: &'static str,
     pub(crate) description: &'static str,
     pub(crate) park_name: &'static str,
+    /// Above the paragraphs that stay the same whatever the status.
+    pub(crate) about: &'static str,
+    /// What the park is, why it closes and what the page does, a paragraph
+    /// each: text search engines can quote, unlike the live status.
+    pub(crate) about_text: [&'static str; 3],
+    /// Ends the last paragraph of `about_text` when the bot is on.
+    pub(crate) about_telegram: &'static str,
     pub(crate) question: &'static str,
     pub(crate) headline: fn(Verdict) -> &'static str,
     pub(crate) upstream_failure: &'static str,
@@ -347,9 +354,16 @@ impl Age {
 }
 
 const ES: Strings = Strings {
-    title: "¿Está abierto el Retiro hoy?",
+    title: "¿Está abierto el Retiro hoy? Parque del Retiro, Madrid",
     description: "Consulta si el Parque del Retiro de Madrid está abierto, su horario y los cierres o restricciones por alerta meteorológica, con datos del Ayuntamiento.",
     park_name: "Parque del Retiro",
+    about: "Sobre el Retiro y sus cierres",
+    about_text: [
+        "El Parque del Retiro, los Jardines del Buen Retiro, es el gran parque histórico del centro de Madrid. Cierra todas las noches con un horario que cambia por temporada, y el Ayuntamiento de Madrid lo cierra o restringe cuando hay alerta meteorológica, sobre todo por viento fuerte, para evitar la caída de ramas y árboles.",
+        "Según el nivel de la alerta, el Ayuntamiento puede restringir el acceso a algunas zonas, desaconsejar permanecer en el parque o cerrarlo por completo, normalmente durante unas horas. Retiro Abierto consulta los datos oficiales de alertas del Ayuntamiento cada minuto y los combina con el horario de apertura para responder a una sola pregunta: si el Retiro está abierto ahora.",
+        "Si vas a ir al Retiro un día de viento, nieve o tormenta, comprueba el estado antes de salir. La previsión por horas muestra la lluvia y las rachas de viento durante el horario de apertura.",
+    ],
+    about_telegram: "El bot de Telegram avisa cuando el parque cierra o reabre.",
     question: "¿Está abierto el Retiro?",
     headline: |verdict| match verdict {
         Verdict::Open => "Abierto",
@@ -525,9 +539,16 @@ const ES: Strings = Strings {
 };
 
 const EN: Strings = Strings {
-    title: "Is Madrid’s Retiro Park open today?",
+    title: "Is Retiro Park open today? Parque del Retiro, Madrid",
     description: "Check whether Madrid’s Retiro Park is open, its opening hours and any closures or restrictions from weather alerts, with City Council data.",
     park_name: "Retiro Park",
+    about: "About Retiro Park and its closures",
+    about_text: [
+        "Retiro Park, the Parque del Retiro or Jardines del Buen Retiro, is the large historic park in the centre of Madrid. It closes every night on a seasonal schedule, and Madrid City Council closes or restricts it during weather alerts, mainly for strong wind, to prevent falling branches and trees.",
+        "Depending on the alert level, the City Council may restrict access to some areas, advise against staying in the park or close it entirely, usually for a few hours. Retiro Abierto reads the City Council’s official alert data every minute and combines it with the opening hours to answer one question: whether Retiro Park is open right now.",
+        "If you plan to visit on a windy, snowy or stormy day, check the status before you leave. The hourly forecast shows rain and wind gusts during opening hours.",
+    ],
+    about_telegram: "The Telegram bot sends a message when the park closes or reopens.",
     question: "Is Retiro Park open?",
     headline: |verdict| match verdict {
         Verdict::Open => "Open",
