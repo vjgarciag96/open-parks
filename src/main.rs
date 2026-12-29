@@ -2,19 +2,21 @@ use std::path::Path;
 use std::time::Duration;
 use std::{env, io};
 
-use jiff::Timestamp;
+use jiff::{SignedDuration, Timestamp};
 use open_parks::core::database::Database;
 use open_parks::notifier::{Channels, LastStatus};
-use open_parks::telegram::{BotToken, Broadcast, Pace, Subscribers};
+use open_parks::telegram::{BotToken, Broadcast, ChatId, Owner, Pace, Subscribers};
 use open_parks::web::public_url::PublicUrl;
 use open_parks::web::{api, page};
-use open_parks::{notifier, open_meteo, sigma, telegram};
+use open_parks::{notifier, open_meteo, sigma, telegram, watchdog};
 use reqwest::Url;
 use tokio::signal::unix::{SignalKind, signal};
 
 const DEFAULT_ADDRESS: &str = "127.0.0.1:3000";
 const REFRESH_INTERVAL: Duration = Duration::from_secs(60);
 const FORECAST_INTERVAL: Duration = Duration::from_secs(5 * 60);
+/// How long the status may go unrefreshed before the owner is told.
+const STALE_AFTER: SignedDuration = SignedDuration::from_hours(1);
 
 #[tokio::main]
 async fn main() -> io::Result<()> {
@@ -34,12 +36,23 @@ async fn main() -> io::Result<()> {
     let (latest, poller) = sigma::start(sigma_client, REFRESH_INTERVAL, Timestamp::now).await;
     let mut bot = None;
     let mut notifier = None;
+    let mut watchdog = None;
     if let Some(TelegramBot {
         client,
         username,
         database,
+        owner,
     }) = telegram
     {
+        if let Some(owner) = owner {
+            watchdog = Some(watchdog::start(
+                latest.clone(),
+                Owner::new(client.clone(), owner),
+                Timestamp::now,
+                REFRESH_INTERVAL,
+                STALE_AFTER,
+            ));
+        }
         let subscribers = Subscribers::new(database.clone());
         let broadcast = Broadcast::new(
             client.clone(),
@@ -82,6 +95,9 @@ async fn main() -> io::Result<()> {
     forecast_poller.abort();
     if let Some(bot) = bot {
         bot.abort();
+    }
+    if let Some(watchdog) = watchdog {
+        watchdog.abort();
     }
     if let Some(notifier) = notifier {
         let _ = notifier.await;
@@ -132,6 +148,8 @@ struct TelegramBot {
     username: String,
     /// Where the subscribers and the last status notified are kept.
     database: Database,
+    /// Who is told when the status stops refreshing.
+    owner: Option<ChatId>,
 }
 
 fn telegram_bot(username: Option<String>) -> io::Result<Option<TelegramBot>> {
@@ -146,10 +164,18 @@ fn telegram_bot(username: Option<String>) -> io::Result<Option<TelegramBot>> {
     let client = telegram::Client::live(token)
         .map_err(|error| io::Error::other(format!("building the Telegram client: {error}")))?;
     let database = notification_database()?;
+    let owner = env_var("OPEN_PARKS_TELEGRAM_OWNER_CHAT_ID")?
+        .map(|id| {
+            id.parse().map(ChatId).map_err(|error| {
+                io::Error::other(format!("OPEN_PARKS_TELEGRAM_OWNER_CHAT_ID: {error}"))
+            })
+        })
+        .transpose()?;
     Ok(Some(TelegramBot {
         client,
         username,
         database,
+        owner,
     }))
 }
 

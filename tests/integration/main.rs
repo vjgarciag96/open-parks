@@ -18,6 +18,7 @@ mod support;
 mod telegram_bot;
 mod telegram_broadcast;
 mod telegram_client;
+mod watchdog;
 mod web_api;
 mod web_page;
 mod web_public_url;
