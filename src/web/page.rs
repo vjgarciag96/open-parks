@@ -273,8 +273,18 @@ fn details(strings: &Strings, fetched: &Fetched, checked: &Checked) -> Markup {
         p.updated.stale[checked.stale()] {
             span.dot aria-hidden="true" {}
             span {
-                (strings.updated)
-                time datetime=(fetched_at) { ((strings.updated_at)(in_madrid.date(), in_madrid.time())) }
+                @match checked.earlier_day {
+                    Some(day) => {
+                        (strings.updated)
+                        time datetime=(fetched_at) { ((strings.updated_at)(day, in_madrid.time())) }
+                    }
+                    None => {
+                        (strings.updated_today)
+                        time datetime=(in_madrid.strftime("%H:%M").to_string()) {
+                            ((strings.updated_today_at)(in_madrid.time()))
+                        }
+                    }
+                }
                 ", "
                 span.ago { ((strings.ago)(Age::of(checked.elapsed))) }
             }
@@ -415,12 +425,16 @@ fn render(
                     // The site's name, in sight for search engines to show it.
                     a.brand href=(lang.path()) { (structured_data::SITE_NAME) }
                     nav {
-                        @for language in Lang::ALL {
-                            @if language == lang {
-                                span aria-current="page" { (language.name()) }
-                            } @else {
-                                a href=(language.path()) hreflang=(language.code()) lang=(language.code()) {
-                                    (language.name())
+                        // Google quoted the language names as "EspañolEnglish". Inside
+                        // the nav, which `display: contents` on the wrapper would undo.
+                        div data-nosnippet {
+                            @for language in Lang::ALL {
+                                @if language == lang {
+                                    span aria-current="page" { (language.name()) }
+                                } @else {
+                                    a href=(language.path()) hreflang=(language.code()) lang=(language.code()) {
+                                        (language.name())
+                                    }
                                 }
                             }
                         }
