@@ -1,5 +1,6 @@
 use std::time::Duration;
 
+use reqwest::header::{ACCEPT_LANGUAGE, HeaderMap, HeaderValue};
 use reqwest::{StatusCode, Url};
 
 use super::decode::{DecodeError, decode};
@@ -34,7 +35,13 @@ impl Client {
             .append_pair("outFields", "*")
             .append_pair("returnGeometry", "false")
             .append_pair("f", "json");
-        let http = http::client_builder().timeout(timeout).build()?;
+        // SIGMA's CDN refuses requests that don't say a language and accept
+        // gzip, which the `gzip` feature does.
+        let headers = HeaderMap::from_iter([(ACCEPT_LANGUAGE, HeaderValue::from_static("es"))]);
+        let http = http::client_builder()
+            .default_headers(headers)
+            .timeout(timeout)
+            .build()?;
         Ok(Self { http, retiro_query })
     }
 
