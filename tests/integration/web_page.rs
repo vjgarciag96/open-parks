@@ -1218,10 +1218,28 @@ async fn the_page_says_when_and_how_long_ago_the_status_was_fetched() {
         ("2026-10-11T10:29:59Z", "hace 59 minutos"),
         ("2026-10-11T10:30:00Z", "hace 1 hora"),
         ("2026-10-11T13:10:00Z", "hace 3 horas"),
-        ("2026-10-12T09:30:00Z", "hace 1 día"),
-        ("2026-10-13T11:00:00Z", "hace 2 días"),
         // A clock that has stepped back since the fetch.
         ("2026-10-11T09:29:00Z", "hace menos de un minuto"),
+    ];
+    for (now, ago) in cases {
+        let body = body_at("code_1_open.json", now, "/").await;
+
+        assert!(
+            body.contains(&format!(
+                r#"Actualizado a las <time datetime="11:30">11:30 (hora de Madrid)</time>, <span class="ago">{ago}</span>"#,
+            )),
+            "now {now}: {body}"
+        );
+    }
+}
+
+// Google shows a date found on the page next to the result, and today's
+// time alone leaves it none to show.
+#[tokio::test]
+async fn a_status_fetched_on_an_earlier_day_says_the_date() {
+    let cases = [
+        ("2026-10-12T09:30:00Z", "hace 1 día"),
+        ("2026-10-13T11:00:00Z", "hace 2 días"),
     ];
     for (now, ago) in cases {
         let body = body_at("code_1_open.json", now, "/").await;
@@ -1239,11 +1257,11 @@ async fn the_page_says_when_and_how_long_ago_the_status_was_fetched() {
 async fn the_fetch_time_is_in_madrid_time_whatever_the_season() {
     let cases = [
         // Summer time, two hours ahead of UTC.
-        ("2026-07-11T09:30:00Z", "11/07/2026 a las 11:30"),
+        ("2026-07-11T09:30:00Z", "11:30"),
         // Winter time, one hour ahead.
-        ("2026-12-11T09:30:00Z", "11/12/2026 a las 10:30"),
-        // Already the next day, and year, in Madrid.
-        ("2026-12-31T23:30:00Z", "01/01/2027 a las 00:30"),
+        ("2026-12-11T09:30:00Z", "10:30"),
+        // Already the next day in Madrid.
+        ("2026-12-31T23:30:00Z", "00:30"),
     ];
     for (fetched_at, expected) in cases {
         let latest = Ok(Fetched {
@@ -1254,7 +1272,7 @@ async fn the_fetch_time_is_in_madrid_time_whatever_the_season() {
 
         assert!(
             body.contains(&format!(
-                r#"<time datetime="{fetched_at}">{expected} (hora de Madrid)</time>"#
+                r#"Actualizado a las <time datetime="{expected}">{expected} (hora de Madrid)</time>"#
             )),
             "{fetched_at}: {body}"
         );
@@ -1394,7 +1412,7 @@ async fn the_status_details_are_shown_in_english() {
         "<dt>Reopening</dt><dd>See the notes</dd>",
         "<dt>Notes (City Council’s text, in Spanish)</dt><dd>El parque permanecerá cerrado hasta la retirada de las ramas caídas.</dd>",
         concat!(
-            r#"Updated <time datetime="2026-10-11T09:30:00Z">11/10/2026 at 11:30 Madrid time</time>"#,
+            r#"Updated at <time datetime="11:30">11:30 Madrid time</time>"#,
             ", ",
             r#"<span class="ago">2 hours ago</span>"#,
         ),
@@ -1732,12 +1750,12 @@ async fn each_page_has_a_title_and_description_in_its_language() {
         (
             "/",
             "<title>¿Está abierto el Retiro hoy? Parque del Retiro, Madrid</title>",
-            r#"<meta name="description" content="Consulta si el Parque del Retiro de Madrid está abierto, su horario y los cierres o restricciones por alerta meteorológica, con datos del Ayuntamiento.">"#,
+            r#"<meta name="description" content="Comprueba si el Parque del Retiro está abierto ahora y a qué hora cierra hoy: su horario y los cierres por viento u otras alertas del Ayuntamiento de Madrid.">"#,
         ),
         (
             "/en",
             "<title>Is Retiro Park open today? Parque del Retiro, Madrid</title>",
-            r#"<meta name="description" content="Check whether Madrid’s Retiro Park is open, its opening hours and any closures or restrictions from weather alerts, with City Council data.">"#,
+            r#"<meta name="description" content="Check whether Madrid’s Retiro Park is open now and when it closes today: its opening hours and any closures for wind or other City Council alerts.">"#,
         ),
     ];
     for (uri, title, description) in cases {
@@ -1767,8 +1785,21 @@ async fn each_page_keeps_its_live_status_out_of_search_snippets() {
             body.contains(r#"</section></div><section class="schedule">"#),
             "{uri}: {body}"
         );
-        let (_, markup) = body.split_once("<body>").unwrap();
+        let (_, markup) = body.split_once("<main>").unwrap();
         assert_eq!(markup.matches("data-nosnippet").count(), 1, "{uri}: {body}");
+    }
+}
+
+#[tokio::test]
+async fn the_language_links_stay_out_of_search_snippets_but_the_site_name_does_not() {
+    for uri in ["/", "/en"] {
+        let body = text_body(get(fetched("code_1_open.json"), uri).await).await;
+
+        assert!(
+            body.contains(r#"</a><nav><div data-nosnippet>"#),
+            "{uri}: {body}"
+        );
+        assert!(body.contains("</div></nav></header>"), "{uri}: {body}");
     }
 }
 
@@ -1918,14 +1949,14 @@ async fn the_link_preview_is_in_the_pages_language() {
     for expected in [
         r#"<meta property="og:type" content="website">"#,
         r#"<meta property="og:title" content="¿Está abierto el Retiro? Cerrado por horario">"#,
-        r#"<meta property="og:description" content="Consulta si el Parque del Retiro de Madrid está abierto, su horario y"#,
+        r#"<meta property="og:description" content="Comprueba si el Parque del Retiro está abierto ahora y a qué hora cierra hoy"#,
         r#"<meta property="og:locale" content="es_ES"><meta property="og:locale:alternate" content="en_GB">"#,
     ] {
         assert!(spanish.contains(expected), "{expected}: {spanish}");
     }
     for expected in [
         r#"<meta property="og:title" content="Is Retiro Park open? Closed for the night">"#,
-        r#"<meta property="og:description" content="Check whether Madrid’s Retiro Park is open, its opening hours and"#,
+        r#"<meta property="og:description" content="Check whether Madrid’s Retiro Park is open now and when it closes today"#,
         r#"<meta property="og:locale" content="en_GB"><meta property="og:locale:alternate" content="es_ES">"#,
     ] {
         assert!(english.contains(expected), "{expected}: {english}");

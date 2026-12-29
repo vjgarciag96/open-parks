@@ -84,9 +84,14 @@ pub(crate) struct Strings {
     pub(crate) forecast: fn(ReopeningForecast) -> &'static str,
     pub(crate) notes: &'static str,
     pub(crate) updated: &'static str,
-    /// When the status was fetched, in Madrid time, so it still reads right
-    /// when quoted later or elsewhere.
+    /// When the status was fetched on an earlier day, in Madrid time, so it
+    /// still reads right when quoted later or elsewhere.
     pub(crate) updated_at: fn(Date, Time) -> String,
+    /// As `updated`, for a status fetched today.
+    pub(crate) updated_today: &'static str,
+    /// As `updated_at`, today: the time alone, since Google shows a date found
+    /// on the page next to the result, and it's out of date by then.
+    pub(crate) updated_today_at: fn(Time) -> String,
     pub(crate) ago: fn(Age) -> String,
     pub(crate) stale: &'static str,
     /// Where to check instead, after `stale`.
@@ -355,7 +360,7 @@ impl Age {
 
 const ES: Strings = Strings {
     title: "¿Está abierto el Retiro hoy? Parque del Retiro, Madrid",
-    description: "Consulta si el Parque del Retiro de Madrid está abierto, su horario y los cierres o restricciones por alerta meteorológica, con datos del Ayuntamiento.",
+    description: "Comprueba si el Parque del Retiro está abierto ahora y a qué hora cierra hoy: su horario y los cierres por viento u otras alertas del Ayuntamiento de Madrid.",
     park_name: "Parque del Retiro",
     about: "Sobre el Retiro y sus cierres",
     about_text: [
@@ -506,6 +511,8 @@ const ES: Strings = Strings {
             hours_and_minutes(time)
         )
     },
+    updated_today: "Actualizado a las ",
+    updated_today_at: |time| format!("{} (hora de Madrid)", hours_and_minutes(time)),
     ago: |age| match age {
         Age::UnderAMinute => "hace menos de un minuto".to_owned(),
         Age::Minutes(1) => "hace 1 minuto".to_owned(),
@@ -540,7 +547,7 @@ const ES: Strings = Strings {
 
 const EN: Strings = Strings {
     title: "Is Retiro Park open today? Parque del Retiro, Madrid",
-    description: "Check whether Madrid’s Retiro Park is open, its opening hours and any closures or restrictions from weather alerts, with City Council data.",
+    description: "Check whether Madrid’s Retiro Park is open now and when it closes today: its opening hours and any closures for wind or other City Council alerts.",
     park_name: "Retiro Park",
     about: "About Retiro Park and its closures",
     about_text: [
@@ -694,6 +701,8 @@ const EN: Strings = Strings {
             hours_and_minutes(time)
         )
     },
+    updated_today: "Updated at ",
+    updated_today_at: |time| format!("{} Madrid time", hours_and_minutes(time)),
     ago: |age| match age {
         Age::UnderAMinute => "less than a minute ago".to_owned(),
         Age::Minutes(1) => "1 minute ago".to_owned(),
