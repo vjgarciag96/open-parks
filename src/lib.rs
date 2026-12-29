@@ -5,4 +5,5 @@ pub mod open_meteo;
 pub mod park;
 pub mod sigma;
 pub mod telegram;
+pub mod watchdog;
 pub mod web;
