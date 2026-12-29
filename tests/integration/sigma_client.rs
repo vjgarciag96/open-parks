@@ -96,6 +96,59 @@ async fn requests_identify_open_parks() {
     );
 }
 
+// SIGMA's CDN answers 403 to requests without both, since 22 Dec 2026.
+#[tokio::test]
+async fn requests_accept_spanish_and_gzip_as_sigmas_cdn_requires() {
+    let (url, received) = recording_requests().await;
+
+    client(url, GENEROUS_TIMEOUT)
+        .retiro_park_status()
+        .await
+        .unwrap();
+
+    let request = received
+        .lock()
+        .unwrap()
+        .take()
+        .expect("no request received");
+    assert_eq!(request.headers[header::ACCEPT_LANGUAGE], "es");
+    assert!(
+        request.headers[header::ACCEPT_ENCODING]
+            .to_str()
+            .unwrap()
+            .contains("gzip"),
+        "got {:?}",
+        request.headers[header::ACCEPT_ENCODING]
+    );
+}
+
+#[tokio::test]
+async fn a_gzipped_body_is_decoded() {
+    let mut gzipped = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+    std::io::Write::write_all(&mut gzipped, fixture("code_7_closed.json").as_bytes()).unwrap();
+    let gzipped = gzipped.finish().unwrap();
+    let url = serving(|| async move {
+        (
+            [
+                (header::CONTENT_TYPE, "application/json"),
+                (header::CONTENT_ENCODING, "gzip"),
+            ],
+            gzipped,
+        )
+    })
+    .await;
+
+    let park_status = client(url, GENEROUS_TIMEOUT)
+        .retiro_park_status()
+        .await
+        .unwrap();
+
+    assert_eq!(
+        park_status,
+        sigma::decode(&fixture("code_7_closed.json")).unwrap()
+    );
+}
+
 #[tokio::test]
 async fn an_http_error_status_is_an_error_even_with_a_decodable_body() {
     let body = fixture("code_1_open.json");
